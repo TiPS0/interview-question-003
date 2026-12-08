@@ -1,0 +1,218 @@
+<div class="flex min-h-screen flex-col bg-slate-50 text-slate-900">
+  <header class="border-b border-slate-200 bg-white">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <div class="flex items-center gap-3.5">
+        <div
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-900 shadow-xs"
+          aria-hidden="true"
+        >
+          <svg class="h-6 w-6" viewBox="0 0 64 64" fill="none">
+            <path
+              d="M21 14H36L45 23V46C45 47.6569 43.6569 49 42 49H21C19.3431 49 18 47.6569 18 46V17C18 15.3431 19.3431 14 21 14Z"
+              fill="#1E293B"
+              stroke="#475569"
+              stroke-width="2.5"
+            />
+            <circle cx="32" cy="35" r="10" fill="#059669" />
+            <path
+              d="M27.5 35L30.5 38L36.5 32"
+              stroke="#FFFFFF"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-base font-bold tracking-tight text-slate-900">DocFlow</span>
+            <span
+              hlmBadge
+              variant="outline"
+              class="border-slate-300 bg-slate-100 font-mono text-[11px] font-semibold text-slate-700"
+            >
+              IT 03-1
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">ระบบอนุมัติเอกสาร · Document Approval Portal</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span
+          class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+          example.com
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-6 sm:px-6">
+    @if (feedback(); as fb) {
+      <div
+        role="status"
+        class="flex items-center justify-between rounded-lg border px-4 py-3 text-sm"
+        [class]="
+          fb.type === 'success'
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : 'border-red-200 bg-red-50 text-red-900'
+        "
+      >
+        <span class="font-medium">{{ fb.text }}</span>
+        <button
+          type="button"
+          class="ml-4 text-xs font-semibold underline opacity-80 hover:opacity-100"
+          (click)="dismissFeedback()"
+        >
+          ปิด
+        </button>
+      </div>
+    }
+
+    <section
+      class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs"
+      aria-label="รายการเอกสารรออนุมัติ"
+    >
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3 sm:px-5"
+      >
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            hlmBtn
+            data-testid="approve-btn"
+            class="bg-emerald-600 text-white hover:bg-emerald-700 focus-visible:ring-emerald-500/40"
+            [disabled]="selectedCount() === 0"
+            (click)="openModal('APPROVE')"
+          >
+            อนุมัติ
+          </button>
+          <button
+            type="button"
+            hlmBtn
+            data-testid="reject-btn"
+            class="bg-red-600 text-white hover:bg-red-700 focus-visible:ring-red-500/40"
+            [disabled]="selectedCount() === 0"
+            (click)="openModal('REJECT')"
+          >
+            ไม่อนุมัติ
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs text-slate-500">
+          @if (selectedCount() > 0) {
+            <span class="font-medium text-slate-700">
+              เลือกแล้ว {{ selectedCount() }} รายการ
+            </span>
+          } @else {
+            <span>เลือกรายการสถานะ "รออนุมัติ" เพื่อดำเนินการ</span>
+          }
+          <button
+            type="button"
+            hlmBtn
+            variant="outline"
+            size="sm"
+            [disabled]="loading()"
+            (click)="loadDocuments()"
+          >
+            รีเฟรช
+          </button>
+        </div>
+      </div>
+
+      @if (loading()) {
+        <div class="flex items-center justify-center px-6 py-12 text-sm text-slate-500">
+          กำลังโหลดรายการเอกสาร...
+        </div>
+      } @else if (loadError(); as err) {
+        <div class="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+          <p class="text-sm font-medium text-red-600" role="alert">{{ err }}</p>
+          <button type="button" hlmBtn variant="outline" size="sm" (click)="loadDocuments()">
+            ลองใหม่อีกครั้ง
+          </button>
+        </div>
+      } @else {
+        <div hlmTableContainer>
+          <table hlmTable>
+            <thead hlmTHead class="bg-slate-50/90">
+              <tr hlmTr>
+                <th hlmTh class="w-12 text-center">
+                  <hlm-checkbox
+                    data-testid="select-all-checkbox"
+                    aria-label="เลือกทั้งหมดที่รออนุมัติ"
+                    [checked]="allSelectableChecked()"
+                    [indeterminate]="someSelectableChecked()"
+                    [disabled]="hasNoSelectable()"
+                    (checkedChange)="toggleAll($event)"
+                  />
+                </th>
+                <th hlmTh class="w-48 font-semibold text-slate-700">รายการ</th>
+                <th hlmTh class="font-semibold text-slate-700">เหตุผล</th>
+                <th hlmTh class="w-36 text-center font-semibold text-slate-700">
+                  สถานะเอกสาร
+                </th>
+              </tr>
+            </thead>
+            <tbody hlmTBody>
+              @for (doc of documents(); track doc.id) {
+                <tr
+                  hlmTr
+                  class="transition-colors"
+                  [class.bg-slate-50/60]="doc.status !== 'PENDING'"
+                >
+                  <td hlmTd class="text-center">
+                    <hlm-checkbox
+                      [attr.data-testid]="'row-checkbox-' + doc.id"
+                      [aria-label]="'เลือก ' + doc.title"
+                      [checked]="isSelected(doc.id)"
+                      [disabled]="doc.status !== 'PENDING'"
+                      (checkedChange)="toggleRow(doc, $event)"
+                    />
+                  </td>
+                  <td hlmTd class="font-medium text-slate-900">
+                    {{ doc.title }}
+                  </td>
+                  <td hlmTd class="whitespace-normal text-slate-600">
+                    {{ doc.reason || '-' }}
+                  </td>
+                  <td hlmTd class="text-center">
+                    <span hlmBadge variant="outline" [class]="statusBadgeClass(doc.status)">
+                      {{ statusLabel(doc.status) }}
+                    </span>
+                  </td>
+                </tr>
+              } @empty {
+                <tr hlmTr>
+                  <td hlmTd colspan="4" class="py-10 text-center text-slate-500">
+                    ไม่พบรายการเอกสาร
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white">
+    <div
+      class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-500 sm:px-6"
+    >
+      <span>DocFlow Approval Portal &middot; example.com</span>
+      <span>IT 03-1 Document Workflow</span>
+    </div>
+  </footer>
+
+  <app-decision-modal
+    [open]="modalOpen()"
+    [mode]="modalMode()"
+    [selectedCount]="selectedCount()"
+    [submitting]="submitting()"
+    [errorMessage]="submitError()"
+    (confirmed)="onModalConfirm($event)"
+    (cancelled)="closeModal()"
+  />
+</div>

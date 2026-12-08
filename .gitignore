@@ -1,0 +1,15 @@
+# Dependencies & build outputs
+node_modules/
+frontend/dist/
+frontend/.angular/
+backend/bin/
+*.exe
+*.out
+
+# Environment files
+.env
+.env.local
+
+# OS & editor files
+.DS_Store
+Thumbs.db

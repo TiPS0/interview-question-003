@@ -1,0 +1,101 @@
+{
+  "project": "interview-question-No3",
+  "last_built": "2026/12/08 17:26",
+  "total_documents": 5,
+  "documents": [
+    {
+      "id": "architecture-document-approval-architecture",
+      "title": "Document Approval Architecture",
+      "filename": "document-approval-architecture.md",
+      "path": "docs/architecture/document-approval-architecture.md",
+      "relPath": "architecture/document-approval-architecture.md",
+      "category": "architecture",
+      "status": "active",
+      "date": "2026-12-08",
+      "tags": [
+        "architecture",
+        "golang",
+        "postgresql",
+        "api"
+      ],
+      "summary": "**AI Agent Instructions:** This is a \"living document\" defining the backend layering, database schema, and API contracts for `interview-question-003`. Follow these rules strictly during implementation and future updates.",
+      "related": [
+        "design-document-approval-ui"
+      ]
+    },
+    {
+      "id": "design-document-approval-ui",
+      "title": "Document Approval UI (Spartan + Tailwind v4)",
+      "filename": "document-approval-ui.md",
+      "path": "docs/design/document-approval-ui.md",
+      "relPath": "design/document-approval-ui.md",
+      "category": "design",
+      "status": "active",
+      "date": "2026-12-08",
+      "tags": [
+        "design",
+        "ui",
+        "angular",
+        "spartan-ng",
+        "tailwind"
+      ],
+      "summary": "**AI Agent Instructions:** This is a \"living document\" detailing the UI structure, Spartan UI components, and UX rules for screens `IT 03-1`, `IT 03-2`, and `IT 03-3`.",
+      "related": [
+        "architecture-document-approval-architecture"
+      ]
+    },
+    {
+      "id": "changelog",
+      "title": "Changelog",
+      "filename": "changelog.md",
+      "path": "docs/changelog.md",
+      "relPath": "changelog.md",
+      "category": "docs",
+      "status": "draft",
+      "date": "2026/12/08 16:57",
+      "tags": [
+        "docs"
+      ],
+      "summary": "All notable changes to this project will be documented in this file.",
+      "related": []
+    },
+    {
+      "id": "glossary",
+      "title": "Glossary",
+      "filename": "glossary.md",
+      "path": "docs/glossary.md",
+      "relPath": "glossary.md",
+      "category": "docs",
+      "status": "draft",
+      "date": "2026/12/08 16:57",
+      "tags": [
+        "docs"
+      ],
+      "summary": "Define your project's business logic terms here to ensure AI agents and human developers use consistent naming (e.g. avoiding mixing up \"User\" vs \"Customer\").",
+      "related": []
+    },
+    {
+      "id": "grills-document-approval-system",
+      "title": "Document Approval System (IT 03-1 / IT 03-2 / IT 03-3)",
+      "filename": "document-approval-system.md",
+      "path": "docs/grills/document-approval-system.md",
+      "relPath": "grills/document-approval-system.md",
+      "category": "grills",
+      "status": "approved",
+      "date": "2026-12-08",
+      "tags": [
+        "grill",
+        "architecture",
+        "angular",
+        "golang",
+        "spartan-ng",
+        "postgresql"
+      ],
+      "summary": "**Audit Date:** 2026-12-08",
+      "related": [
+        "architecture-document-approval-architecture",
+        "design-document-approval-ui"
+      ]
+    }
+  ]
+}

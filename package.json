@@ -1,0 +1,19 @@
+{
+  "name": "document-approval-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Full-stack Document Approval System (Angular + Spartan UI + Golang + PostgreSQL)",
+  "scripts": {
+    "install:all": "npm install && npm --prefix frontend install",
+    "dev": "docker compose stop frontend && docker compose up -d db && concurrently -n BACK,FRONT -c blue,green \"cd backend && go run ./cmd/server\" \"npm --prefix frontend start\"",
+    "dev:docker-back": "docker compose stop frontend && docker compose up -d --build db backend && npm --prefix frontend start",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "test:front": "npm --prefix frontend run build && npm --prefix frontend test -- --watch=false",
+    "test:back": "docker run --rm -v \"$(pwd)/backend:/app\" -w /app golang:1.23-alpine sh -c \"go vet ./... && go test -v ./...\"",
+    "test": "npm run test:back && npm run test:front"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
