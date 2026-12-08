@@ -14,12 +14,13 @@ Thank you for contributing to this project. This guide covers environment setup,
 
 ```text
 .
-├── frontend/          # Angular 22 + Spartan UI + Tailwind CSS v4 (Vitest, Nginx)
+├── frontend/          # Angular 22 + Spartan UI + Tailwind CSS v4 (PWA, Vitest, Nginx)
 ├── backend/           # Golang 1.23 net/http API server (cmd/server, internal/)
+├── scripts/           # Local production preview server with /api proxy
 ├── docs/              # Architecture blueprints, UI specs, and knowledge graph
 ├── .agents/rules/     # Project-wide coding and architecture rules
 ├── docker-compose.yml # PostgreSQL 16 + Go backend + Angular Nginx frontend
-├── package.json       # Root workspace scripts (dev, dev:docker-back, test)
+├── package.json       # Root workspace scripts (dev, preview, dev:docker-back, test)
 ├── Makefile           # Convenience targets wrapping npm/docker commands
 └── .env.example       # Environment variable template
 ```
@@ -43,21 +44,28 @@ cp .env.example .env
 
 ## Development Workflows
 
-### 1. Run Both Frontend & Backend in One Terminal (Local Device)
+### 1. Run Both Frontend & Backend in One Terminal (Dev Mode)
 
-Requires **Go**, **Node.js**, and **Docker Desktop** (used to run PostgreSQL).
+Requires **Go**, **Node.js**, and a running **PostgreSQL** instance (e.g., `docker compose up -d db`).
 
 ```bash
 npm run install:all
 npm run dev
 ```
 
-- Starts PostgreSQL (`db`) in Docker.
 - Runs the Go API (`go run ./cmd/server`) on `http://localhost:8080`.
-- Runs the Angular dev server (`ng serve`) on `http://localhost:4200` with `/api/*` proxied to `:8080` via [frontend/proxy.conf.json](frontend/proxy.conf.json).
-- Automatically stops the Docker `frontend` container if running so port `4200` is free.
+- Runs the Angular dev server (`ng serve`) on `http://localhost:4200` with `/api/*` proxied to `:8080` via [frontend/proxy.conf.json](frontend/proxy.conf.json) (Service Worker disabled for fast HMR).
 
-### 2. Run Backend in Docker + Frontend in Terminal (Hybrid)
+### 2. Run Production Preview Locally (Offline PWA App Shell)
+
+```bash
+npm run preview
+```
+
+- Runs the Go API (`:8080`) and `npm run preview:front` (builds the Angular production bundle with `ngsw-worker.js` and serves it via [scripts/preview-server.mjs](scripts/preview-server.mjs) on `http://localhost:4200`).
+- Useful for verifying the YouTube-style offline App Shell behavior locally without Docker.
+
+### 3. Run Backend in Docker + Frontend in Terminal (Hybrid)
 
 Ideal if you do not have Go installed locally or only want to work on the Angular UI:
 
@@ -69,7 +77,7 @@ npm run dev:docker-back
 - Builds and starts `db` + `backend` containers in Docker (`http://localhost:8080`).
 - Runs the Angular dev server locally on `http://localhost:4200` with live reload.
 
-### 3. Run the Full Stack in Docker
+### 4. Run the Full Stack in Docker
 
 Runs PostgreSQL, Go API, and Angular (via Nginx) completely inside containers:
 
@@ -88,9 +96,13 @@ npm run docker:up       # or: docker compose up --build -d
 From the repository root:
 
 ```bash
-npm test              # Runs backend Go vet/tests (via Docker) + frontend build & Vitest
-npm run test:back     # Runs go vet ./... and go test -v ./... inside golang:1.23-alpine
-npm run test:front    # Runs ng build and ng test --watch=false
+npm test                  # Runs backend Go vet/tests + frontend build & Vitest
+npm run test:back         # Runs go vet ./... and go test -v ./...
+npm run test:back:cover   # Runs Go tests with -race and prints coverage summary
+npm run test:back:integration # Runs Go integration tests against PostgreSQL
+npm run test:front        # Runs ng build and ng test --watch=false
+npm run test:front:cover  # Runs Vitest with coverage report
+npm run test:cover        # Runs both backend and frontend coverage suites
 ```
 
 If Go is installed locally, you can also run directly inside `backend/`:
