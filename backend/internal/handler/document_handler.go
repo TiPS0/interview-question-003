@@ -48,7 +48,9 @@ func (h *DocumentHandler) ApplyDecision(w http.ResponseWriter, r *http.Request) 
 		switch {
 		case errors.Is(err, service.ErrValidation):
 			writeError(w, http.StatusBadRequest, "validation_error", err.Error())
-		case errors.Is(err, repository.ErrNotFound), errors.Is(err, repository.ErrInvalidState):
+		case errors.Is(err, repository.ErrNotFound):
+			writeError(w, http.StatusNotFound, "not_found", err.Error())
+		case errors.Is(err, repository.ErrInvalidState):
 			writeError(w, http.StatusConflict, "conflict", err.Error())
 		default:
 			log.Printf("apply decision failed: %v", err)

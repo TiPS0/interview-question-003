@@ -60,13 +60,13 @@ describe('ApprovalPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('loads documents and health status on init without example.com branding', () => {
+  it('loads documents and health status on init with DocFlow branding and IT 03-1 label', () => {
     expect(mockDocumentService.getDocuments).toHaveBeenCalledTimes(1);
     expect(mockHealthService.getHealth).toHaveBeenCalledTimes(1);
     expect(component.documents().length).toBe(4);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('DocFlow');
-    expect(text).not.toContain('IT 03-1');
+    expect(text).toContain('IT 03-1');
     expect(text).toContain('ระบบพร้อมใช้งาน');
     expect(text).not.toContain('example.com');
     expect(text).toContain('รออนุมัติ');

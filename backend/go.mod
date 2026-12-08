@@ -1,6 +1,6 @@
 module example.com/interview-question-003/backend
 
-go 1.23
+go 1.27
 
 require github.com/jackc/pgx/v5 v5.7.2
 

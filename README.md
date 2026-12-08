@@ -2,6 +2,8 @@
 
 A full-stack **Document Approval Management System** (`example.com`) for reviewing, approving, and rejecting document requests through a structured status workflow with audit reasons and transactional state enforcement.
 
+- **Repository (GitLab):** `https://gitlab.com/TiPS0/interview-question-003`
+
 ## Key Features
 
 - **Document Status Dashboard (`IT 03-1`):** Displays documents across three states — **Pending (`รออนุมัติ`)**, **Approved (`อนุมัติ`)**, and **Rejected (`ไม่อนุมัติ`)** — with status filter pills, live counts, search, and pagination.
@@ -14,8 +16,22 @@ A full-stack **Document Approval Management System** (`example.com`) for reviewi
 
 - **Frontend (`frontend/`):** Angular 22 (Standalone Components, Signals, `@if`/`@for`), Spartan UI (`@spartan-ng/brain` + Helm), Tailwind CSS v4, Vitest, and Nginx reverse proxy for production builds.
 - **Backend (`backend/`):** Golang 1.23 `net/http` API server (`example.com/interview-question-003/backend`) layered across `cmd/server` and `internal/{config,database,model,repository,service,handler,middleware}` with `pgx/v5`.
-- **Database:** PostgreSQL 16 with startup connection retry, automatic schema migration, and idempotent 10-row initial seed data.
+- **Database:** PostgreSQL 16 with startup connection retry, automatic schema migration, and idempotent 50-row initial seed data.
 - **Documentation (`docs/`):** Architecture blueprints, UI design specs, and interactive Context Knowledge Graph (`docs/context-knowledge.html`).
+
+## Quick Start (Zero-Setup Reviewer Path: Full Stack Docker)
+
+The recommended zero-setup path for reviewers (no local Go or Node.js installation required) is Docker Compose. Build and run PostgreSQL, Go API, and Angular (Nginx) in Docker Desktop:
+
+```bash
+docker compose up --build
+```
+
+*(Add `-d` to run in detached mode: `docker compose up --build -d`.)*
+
+- **Web App:** `http://localhost:4200`
+- **Backend API:** `http://localhost:8080` (`GET /api/health`, `GET /api/documents`, `POST /api/documents/decision`)
+- **Stop Stack:** `docker compose down`
 
 ## Quick Start (Local Device)
 
@@ -25,7 +41,7 @@ A full-stack **Document Approval Management System** (`example.com`) for reviewi
 npm run install:all
 ```
 
-*(Installs root dev tooling and `frontend/` Angular dependencies. Requires Node.js v22+, Docker Desktop, and Go 1.23+ if running the backend natively.)*
+*(Installs root dev tooling and `frontend/` Angular dependencies. Requires **Node.js `>=22.22.3` or `24.15.0+`** — see `.nvmrc` (`24.15.0`); note that `v22.20.0` is unsupported by Angular 22 — along with Docker Desktop, and Go 1.23+ if running the backend natively.)*
 
 ### 2. Run Both Frontend & Backend in One Terminal (Dev Mode)
 
@@ -51,17 +67,5 @@ npm run dev:docker-back
 ```
 
 - Runs PostgreSQL and the Go backend inside Docker (`http://localhost:8080`) while serving Angular locally on `http://localhost:4200`.
-
-## Quick Start (Full Stack Docker)
-
-Build and run PostgreSQL, Go API, and Angular (Nginx) in Docker Desktop:
-
-```bash
-docker compose up --build -d
-```
-
-- **Web App:** `http://localhost:4200`
-- **Backend API:** `http://localhost:8080` (`GET /api/health`, `GET /api/documents`, `POST /api/documents/decision`)
-- **Stop Stack:** `docker compose down`
 
 For full prerequisites, environment variables, and testing commands, see [CONTRIBUTING.md](CONTRIBUTING.md).

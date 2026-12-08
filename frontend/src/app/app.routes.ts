@@ -1,10 +1,10 @@
 import { Routes } from '@angular/router';
-import { ApprovalPageComponent } from './pages/approval/approval-page.component';
 
 export const routes: Routes = [
   {
     path: '',
-    component: ApprovalPageComponent,
+    loadComponent: () =>
+      import('./pages/approval/approval-page.component').then((m) => m.ApprovalPageComponent),
   },
   {
     path: '**',

@@ -16,7 +16,7 @@ describe('DecisionModalComponent', () => {
     fixture.detectChanges();
   });
 
-  it('computes IT 03-2 labels in APPROVE mode and IT 03-3 labels in REJECT mode', () => {
+  it('computes IT 03-2 labels in APPROVE mode and IT-03-3 labels in REJECT mode', () => {
     fixture.componentRef.setInput('mode', 'APPROVE');
     fixture.detectChanges();
     expect(component.screenCode()).toBe('IT 03-2');
@@ -25,7 +25,7 @@ describe('DecisionModalComponent', () => {
 
     fixture.componentRef.setInput('mode', 'REJECT');
     fixture.detectChanges();
-    expect(component.screenCode()).toBe('IT 03-3');
+    expect(component.screenCode()).toBe('IT-03-3');
     expect(component.dialogTitle()).toBe('ยืนยันการไม่อนุมัติ');
     expect(component.confirmLabel()).toBe('ไม่อนุมัติ');
   });
@@ -97,5 +97,23 @@ describe('DecisionModalComponent', () => {
     expect(component.touched()).toBe(true);
     expect(component.showValidationError()).toBe(true);
     expect(confirmedSpy).not.toHaveBeenCalled();
+  });
+
+  it('sets touched and showValidationError on textarea blur when reason is empty', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    expect(component.touched()).toBe(false);
+    expect(component.showValidationError()).toBe(false);
+
+    const textarea = document.querySelector('#decision-reason') as HTMLTextAreaElement | null;
+    expect(textarea).not.toBeNull();
+
+    textarea?.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(component.touched()).toBe(true);
+    expect(component.showValidationError()).toBe(true);
+    expect(document.body.textContent).toContain('กรุณาระบุเหตุผลก่อนยืนยัน');
   });
 });

@@ -8,6 +8,7 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -206,18 +207,24 @@ export class ApprovalPageComponent implements OnInit {
 
   checkHealth(): void {
     this.apiStatus.set('checking');
-    this.healthService.getHealth().subscribe({
-      next: () => this.apiStatus.set('online'),
-      error: () => this.apiStatus.set('offline'),
-    });
+    this.healthService
+      .getHealth()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.apiStatus.set('online'),
+        error: () => this.apiStatus.set('offline'),
+      });
   }
 
   loadDocuments(): void {
     this.loading.set(true);
     this.loadError.set(null);
 
-    this.documentService.getDocuments().subscribe({
-      next: (docs) => {
+    this.documentService
+      .getDocuments()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (docs) => {
         this.documents.set(docs);
         const pendingIds = new Set(docs.filter((d) => d.status === 'PENDING').map((d) => d.id));
         this.selectedIds.update((current) => {
@@ -262,6 +269,13 @@ export class ApprovalPageComponent implements OnInit {
   setStatusFilter(status: StatusFilter): void {
     this.statusFilter.set(status);
     this.currentPage.set(1);
+  }
+
+  onSearchInput(event: Event): void {
+    const target = event.target as HTMLInputElement | null;
+    if (target) {
+      this.onSearchChange(target.value);
+    }
   }
 
   onSearchChange(query: string): void {
@@ -320,8 +334,11 @@ export class ApprovalPageComponent implements OnInit {
     this.submitting.set(true);
     this.submitError.set(null);
 
-    this.documentService.submitDecision({ ids, action, reason }).subscribe({
-      next: () => {
+    this.documentService
+      .submitDecision({ ids, action, reason })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
         this.submitting.set(false);
         this.modalOpen.set(false);
         this.selectedIds.set(new Set());

@@ -26,6 +26,13 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-bold tracking-tight text-slate-900">DocFlow</span>
+            <span
+              hlmBadge
+              variant="outline"
+              class="font-mono text-[11px] font-semibold text-slate-600"
+            >
+              IT 03-1
+            </span>
           </div>
           <p class="text-xs text-slate-500">ระบบอนุมัติเอกสาร · Document Approval Portal</p>
         </div>
@@ -197,7 +204,7 @@
             placeholder="ค้นหาชื่อรายการหรือเหตุผล..."
             class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
             [value]="searchQuery()"
-            (input)="onSearchChange($any($event.target).value)"
+            (input)="onSearchInput($event)"
           />
         </div>
       </div>

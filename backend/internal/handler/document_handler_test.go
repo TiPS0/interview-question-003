@@ -128,32 +128,46 @@ func TestDocumentHandler_ApplyDecision_BadRequest(t *testing.T) {
 }
 
 func TestDocumentHandler_ApplyDecision_Conflict(t *testing.T) {
-	cases := []struct {
-		name string
-		err  error
-	}{
-		{name: "non-pending document", err: repository.ErrInvalidState},
-		{name: "missing document id", err: repository.ErrNotFound},
+	h := NewDocumentHandler(service.NewDocumentService(&mockRepo{
+		applyDecisionFn: func(ctx context.Context, ids []int64, status model.DocumentStatus, reason string) ([]model.Document, error) {
+			return nil, repository.ErrInvalidState
+		},
+	}))
+
+	body := `{"ids":[2],"action":"APPROVE","reason":"อนุมัติ"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/documents/decision", bytes.NewBufferString(body))
+	rec := httptest.NewRecorder()
+
+	h.ApplyDecision(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected status 409, got %d (body=%s)", rec.Code, rec.Body.String())
+	}
+}
+
+func TestDocumentHandler_ApplyDecision_NotFound(t *testing.T) {
+	h := NewDocumentHandler(service.NewDocumentService(&mockRepo{
+		applyDecisionFn: func(ctx context.Context, ids []int64, status model.DocumentStatus, reason string) ([]model.Document, error) {
+			return nil, repository.ErrNotFound
+		},
+	}))
+
+	body := `{"ids":[999],"action":"APPROVE","reason":"อนุมัติ"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/documents/decision", bytes.NewBufferString(body))
+	rec := httptest.NewRecorder()
+
+	h.ApplyDecision(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected status 404, got %d (body=%s)", rec.Code, rec.Body.String())
 	}
 
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			h := NewDocumentHandler(service.NewDocumentService(&mockRepo{
-				applyDecisionFn: func(ctx context.Context, ids []int64, status model.DocumentStatus, reason string) ([]model.Document, error) {
-					return nil, tc.err
-				},
-			}))
-
-			body := `{"ids":[2],"action":"APPROVE","reason":"อนุมัติ"}`
-			req := httptest.NewRequest(http.MethodPost, "/api/documents/decision", bytes.NewBufferString(body))
-			rec := httptest.NewRecorder()
-
-			h.ApplyDecision(rec, req)
-
-			if rec.Code != http.StatusConflict {
-				t.Fatalf("expected status 409, got %d (body=%s)", rec.Code, rec.Body.String())
-			}
-		})
+	var errResp model.ErrorResponse
+	if err := json.NewDecoder(rec.Body).Decode(&errResp); err != nil {
+		t.Fatalf("decode error response: %v", err)
+	}
+	if errResp.Error != "not_found" {
+		t.Errorf("expected error code 'not_found', got %q", errResp.Error)
 	}
 }
 

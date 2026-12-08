@@ -2,9 +2,11 @@
 
 Thank you for contributing to this project. This guide covers environment setup, local and Docker development workflows, testing, and coding conventions.
 
+- **Repository (GitLab):** `https://gitlab.com/TiPS0/interview-question-003`
+
 ## Prerequisites
 
-- **Node.js** (v22 LTS or newer) and **npm**
+- **Node.js** (`>=22.22.3` or `24.15.0+`; `.nvmrc` pins `24.15.0` — note that `v22.20.0` is unsupported by Angular 22) and **npm**
 - **Docker Desktop** (for PostgreSQL and containerized runs)
 - **Go** (v1.23 or newer) — required only when running the backend directly on your host machine:
   - macOS (Homebrew): `brew install go`
@@ -77,19 +79,19 @@ npm run dev:docker-back
 - Builds and starts `db` + `backend` containers in Docker (`http://localhost:8080`).
 - Runs the Angular dev server locally on `http://localhost:4200` with live reload.
 
-### 4. Run the Full Stack in Docker
+### 4. Run the Full Stack in Docker (Zero-Setup Reviewer Path)
 
-Runs PostgreSQL, Go API, and Angular (via Nginx) completely inside containers:
+Runs PostgreSQL, Go API, and Angular (via Nginx) completely inside containers without requiring local Go or Node.js:
 
 ```bash
-npm run docker:up       # or: docker compose up --build -d
+docker compose up --build # or detached: npm run docker:up / docker compose up --build -d
 ```
 
 - App UI: `http://localhost:4200`
 - Backend API: `http://localhost:8080`
 - Stop containers: `npm run docker:down` (or `docker compose down`)
 
-> **Note:** On startup, the Go server automatically retries the database connection, runs `CREATE TABLE IF NOT EXISTS documents`, and seeds 10 initial mockup records if the table is empty.
+> **Note:** On startup, the Go server automatically retries the database connection, runs `CREATE TABLE IF NOT EXISTS documents`, and seeds 50 initial mockup records if the table is empty.
 
 ## Running Tests & Builds
 

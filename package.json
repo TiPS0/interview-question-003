@@ -1,8 +1,11 @@
 {
-  "name": "document-approval-system",
+  "name": "@example/interview-question-003",
   "version": "1.0.0",
   "private": true,
   "description": "Full-stack Document Approval System (Angular + Spartan UI + Golang + PostgreSQL)",
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "install:all": "npm install && npm --prefix frontend install",
     "dev": "concurrently -n BACK,FRONT -c blue,green \"cd backend && go run ./cmd/server\" \"npm --prefix frontend start\"",

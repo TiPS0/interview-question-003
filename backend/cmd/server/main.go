@@ -37,9 +37,10 @@ func main() {
 	docRepo := repository.NewPostgresDocumentRepository(pool)
 	docService := service.NewDocumentService(docRepo)
 	docHandler := handler.NewDocumentHandler(docService)
+	healthHandler := handler.NewHealthHandler(pool)
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/health", handler.Health)
+	mux.HandleFunc("GET /api/health", healthHandler.Health)
 	mux.HandleFunc("GET /api/documents", docHandler.ListDocuments)
 	mux.HandleFunc("POST /api/documents/decision", docHandler.ApplyDecision)
 
@@ -53,6 +54,9 @@ func main() {
 		Addr:              ":" + cfg.Port,
 		Handler:           httpHandler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
 	go func() {

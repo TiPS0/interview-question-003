@@ -83,7 +83,8 @@ import { DecisionAction } from '../../models/document.model';
             [disabled]="submitting()"
             [forceInvalid]="showValidationError()"
             placeholder="กรุณาระบุเหตุผล..."
-            (input)="onReasonInput($any($event.target).value)"
+            (input)="onReasonEvent($event)"
+            (blur)="onReasonBlur()"
           ></textarea>
           @if (showValidationError()) {
             <p class="text-xs font-medium text-red-600" role="alert">
@@ -145,7 +146,7 @@ export class DecisionModalComponent {
   readonly isReasonValid = computed(() => this.trimmedReason().length > 0);
   readonly showValidationError = computed(() => this.touched() && !this.isReasonValid());
 
-  readonly screenCode = computed(() => (this.mode() === 'APPROVE' ? 'IT 03-2' : 'IT 03-3'));
+  readonly screenCode = computed(() => (this.mode() === 'APPROVE' ? 'IT 03-2' : 'IT-03-3'));
   readonly dialogTitle = computed(() =>
     this.mode() === 'APPROVE' ? 'ยืนยันการอนุมัติ' : 'ยืนยันการไม่อนุมัติ',
   );
@@ -163,6 +164,17 @@ export class DecisionModalComponent {
         this.touched.set(false);
       }
     });
+  }
+
+  onReasonEvent(event: Event): void {
+    const target = event.target as HTMLTextAreaElement | null;
+    if (target) {
+      this.onReasonInput(target.value);
+    }
+  }
+
+  onReasonBlur(): void {
+    this.touched.set(true);
   }
 
   onReasonInput(value: string): void {
