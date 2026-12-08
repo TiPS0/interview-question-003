@@ -55,4 +55,47 @@ describe('DecisionModalComponent', () => {
     component.onCancel();
     expect(cancelledSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('does not set showValidationError on backdrop/outside close (onDialogClosed) when reason is empty and emits cancelled', () => {
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+
+    const cancelledSpy = vi.fn();
+    component.cancelled.subscribe(cancelledSpy);
+
+    component.touched.set(true);
+    component.reason.set('');
+    component.onDialogClosed();
+
+    expect(component.touched()).toBe(false);
+    expect(component.reason()).toBe('');
+    expect(component.showValidationError()).toBe(false);
+    expect(cancelledSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not set showValidationError on cancel when reason is empty and resets touched to false', () => {
+    const cancelledSpy = vi.fn();
+    component.cancelled.subscribe(cancelledSpy);
+
+    component.touched.set(true);
+    component.reason.set('');
+    component.onCancel();
+
+    expect(component.touched()).toBe(false);
+    expect(component.reason()).toBe('');
+    expect(component.showValidationError()).toBe(false);
+    expect(cancelledSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets showValidationError to true and does not emit confirmed when onConfirm is called with empty reason', () => {
+    const confirmedSpy = vi.fn();
+    component.confirmed.subscribe(confirmedSpy);
+
+    component.reason.set('');
+    component.onConfirm();
+
+    expect(component.touched()).toBe(true);
+    expect(component.showValidationError()).toBe(true);
+    expect(confirmedSpy).not.toHaveBeenCalled();
+  });
 });

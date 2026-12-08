@@ -1,8 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { DocumentItem } from '../../models/document.model';
 import { DocumentService } from '../../services/document.service';
+import { HealthService } from '../../services/health.service';
 import { ApprovalPageComponent } from './approval-page.component';
 
 const MOCK_DOCUMENTS: DocumentItem[] = [
@@ -31,16 +32,27 @@ describe('ApprovalPageComponent', () => {
     getDocuments: ReturnType<typeof vi.fn>;
     submitDecision: ReturnType<typeof vi.fn>;
   };
+  let mockHealthService: {
+    getHealth: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     mockDocumentService = {
       getDocuments: vi.fn().mockReturnValue(of(MOCK_DOCUMENTS)),
       submitDecision: vi.fn().mockReturnValue(of({ updatedCount: 1 })),
     };
+    mockHealthService = {
+      getHealth: vi.fn().mockReturnValue(
+        of({ status: 'ok', service: 'docflow-api', timestamp: '2026-12-08T10:00:00Z' }),
+      ),
+    };
 
     await TestBed.configureTestingModule({
       imports: [ApprovalPageComponent],
-      providers: [{ provide: DocumentService, useValue: mockDocumentService }],
+      providers: [
+        { provide: DocumentService, useValue: mockDocumentService },
+        { provide: HealthService, useValue: mockHealthService },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(ApprovalPageComponent);
@@ -48,15 +60,30 @@ describe('ApprovalPageComponent', () => {
     fixture.detectChanges();
   });
 
-  it('loads documents on init and renders IT 03-1 with example.com branding', () => {
+  it('loads documents and health status on init without example.com branding', () => {
     expect(mockDocumentService.getDocuments).toHaveBeenCalledTimes(1);
+    expect(mockHealthService.getHealth).toHaveBeenCalledTimes(1);
     expect(component.documents().length).toBe(4);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('IT 03-1');
-    expect(text).toContain('example.com');
+    expect(text).toContain('DocFlow');
+    expect(text).not.toContain('IT 03-1');
+    expect(text).toContain('ระบบพร้อมใช้งาน');
+    expect(text).not.toContain('example.com');
     expect(text).toContain('รออนุมัติ');
     expect(text).toContain('อนุมัติ');
     expect(text).toContain('ไม่อนุมัติ');
+  });
+
+  it('displays offline status badge when health check fails', () => {
+    mockHealthService.getHealth.mockReturnValue(throwError(() => new Error('network error')));
+    component.checkHealth();
+    fixture.detectChanges();
+
+    const badge = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="api-status-badge"]',
+    );
+    expect(component.apiStatus()).toBe('offline');
+    expect(badge?.textContent).toContain('ไม่สามารถเชื่อมต่อ API');
   });
 
   it('only allows selecting PENDING documents in toggleRow and toggleAll', () => {
@@ -107,5 +134,130 @@ describe('ApprovalPageComponent', () => {
     expect(component.modalOpen()).toBe(false);
     expect(component.selectedCount()).toBe(0);
     expect(mockDocumentService.getDocuments).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies darker disabled styling to non-PENDING rows', () => {
+    const rows = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'),
+    );
+    expect(rows.length).toBe(4);
+    expect(rows[0].classList.contains('bg-white')).toBe(true);
+    expect(rows[0].classList.contains('bg-slate-100/90')).toBe(false);
+    expect(rows[1].classList.contains('bg-slate-100/90')).toBe(true);
+    expect(rows[3].classList.contains('bg-slate-100/90')).toBe(true);
+  });
+
+  it('filters documents by status pills and search query, resetting to page 1', () => {
+    const manyDocs: DocumentItem[] = Array.from({ length: 30 }, (_, i) => ({
+      id: i + 1,
+      title: `รายการที่ ${i + 1}`,
+      reason: i % 3 === 0 ? '' : i % 3 === 1 ? 'อนุมัติงบ' : 'เอกสารไม่ครบ',
+      status: i % 3 === 0 ? 'PENDING' : i % 3 === 1 ? 'APPROVED' : 'REJECTED',
+      updatedAt: '2026-12-08T10:00:00Z',
+    }));
+    component.documents.set(manyDocs);
+    component.goToPage(2);
+    fixture.detectChanges();
+    expect(component.safeCurrentPage()).toBe(2);
+
+    const approvedFilterBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="filter-APPROVED"]',
+    ) as HTMLButtonElement;
+    approvedFilterBtn.click();
+    fixture.detectChanges();
+
+    expect(component.statusFilter()).toBe('APPROVED');
+    expect(component.safeCurrentPage()).toBe(1);
+    expect(component.filteredDocuments().every((d) => d.status === 'APPROVED')).toBe(true);
+    expect(component.statusCounts()).toEqual({
+      ALL: 30,
+      PENDING: 10,
+      APPROVED: 10,
+      REJECTED: 10,
+    });
+
+    const allFilterBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="filter-ALL"]',
+    ) as HTMLButtonElement;
+    allFilterBtn.click();
+    component.goToPage(2);
+    fixture.detectChanges();
+    expect(component.safeCurrentPage()).toBe(2);
+
+    const searchInput = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="search-input"]',
+    ) as HTMLInputElement;
+    searchInput.value = 'รายการที่ 12';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    expect(component.safeCurrentPage()).toBe(1);
+    expect(component.filteredDocuments().map((d) => d.id)).toEqual([12]);
+  });
+
+  it('paginates documents at fixed 10 rows per page', () => {
+    const manyDocs: DocumentItem[] = Array.from({ length: 50 }, (_, i) => ({
+      id: i + 1,
+      title: `รายการที่ ${i + 1}`,
+      reason: '',
+      status: 'PENDING',
+      updatedAt: '2026-12-08T10:00:00Z',
+    }));
+    component.documents.set(manyDocs);
+    fixture.detectChanges();
+
+    expect(component.pageSize).toBe(10);
+    expect(component.totalPages()).toBe(5);
+    expect(component.pagedDocuments().length).toBe(10);
+    expect(component.pagedDocuments()[0].id).toBe(1);
+    expect(component.pagedDocuments()[9].id).toBe(10);
+    expect(component.pageRangeLabel()).toBe('แสดง 1-10 จาก 50 รายการ');
+
+    const nextBtn = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="next-page-btn"]',
+    ) as HTMLButtonElement;
+    nextBtn.click();
+    fixture.detectChanges();
+
+    expect(component.safeCurrentPage()).toBe(2);
+    expect(component.pagedDocuments().length).toBe(10);
+    expect(component.pagedDocuments()[0].id).toBe(11);
+    expect(component.pagedDocuments()[9].id).toBe(20);
+    expect(component.pageRangeLabel()).toBe('แสดง 11-20 จาก 50 รายการ');
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="page-size-select"]'),
+    ).toBeNull();
+  });
+
+  it('scopes select-all to current page PENDING rows while preserving selections across pages', () => {
+    const manyDocs: DocumentItem[] = Array.from({ length: 15 }, (_, i) => ({
+      id: i + 1,
+      title: `รายการที่ ${i + 1}`,
+      reason: '',
+      status: 'PENDING',
+      updatedAt: '2026-12-08T10:00:00Z',
+    }));
+    component.documents.set(manyDocs);
+    fixture.detectChanges();
+
+    component.toggleAll(true);
+    expect(component.selectedCount()).toBe(10);
+    expect(component.isSelected(1)).toBe(true);
+    expect(component.isSelected(11)).toBe(false);
+
+    component.goToPage(2);
+    fixture.detectChanges();
+    expect(component.allSelectableChecked()).toBe(false);
+
+    component.toggleRow(manyDocs[10], true);
+    expect(component.selectedCount()).toBe(11);
+
+    component.toggleAll(false);
+    expect(component.selectedCount()).toBe(10);
+    expect(component.isSelected(11)).toBe(false);
+    expect(component.isSelected(1)).toBe(true);
+
+    component.clearSelection();
+    expect(component.selectedCount()).toBe(0);
   });
 });

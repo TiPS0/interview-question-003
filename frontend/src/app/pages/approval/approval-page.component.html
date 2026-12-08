@@ -26,13 +26,6 @@
         <div>
           <div class="flex items-center gap-2">
             <span class="text-base font-bold tracking-tight text-slate-900">DocFlow</span>
-            <span
-              hlmBadge
-              variant="outline"
-              class="border-slate-300 bg-slate-100 font-mono text-[11px] font-semibold text-slate-700"
-            >
-              IT 03-1
-            </span>
           </div>
           <p class="text-xs text-slate-500">ระบบอนุมัติเอกสาร · Document Approval Portal</p>
         </div>
@@ -40,10 +33,45 @@
 
       <div class="flex items-center gap-2">
         <span
-          class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700"
+          data-testid="api-status-badge"
+          class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+          [class]="
+            apiStatus() === 'online'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : apiStatus() === 'checking'
+                ? 'border-amber-200 bg-amber-50 text-amber-800'
+                : 'border-red-200 bg-red-50 text-red-800'
+          "
+          [attr.aria-label]="
+            apiStatus() === 'online'
+              ? 'สถานะ API: ระบบพร้อมใช้งาน'
+              : apiStatus() === 'checking'
+                ? 'สถานะ API: กำลังตรวจสอบ...'
+                : 'สถานะ API: ไม่สามารถเชื่อมต่อ API'
+          "
         >
-          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-          example.com
+          <span
+            class="h-1.5 w-1.5 rounded-full"
+            [class]="
+              apiStatus() === 'online'
+                ? 'bg-emerald-500'
+                : apiStatus() === 'checking'
+                  ? 'animate-pulse bg-amber-500'
+                  : 'bg-red-500'
+            "
+            aria-hidden="true"
+          ></span>
+          @switch (apiStatus()) {
+            @case ('online') {
+              ระบบพร้อมใช้งาน
+            }
+            @case ('checking') {
+              กำลังตรวจสอบ...
+            }
+            @case ('offline') {
+              ไม่สามารถเชื่อมต่อ API
+            }
+          }
         </span>
       </div>
     </div>
@@ -106,6 +134,14 @@
             <span class="font-medium text-slate-700">
               เลือกแล้ว {{ selectedCount() }} รายการ
             </span>
+            <button
+              type="button"
+              data-testid="clear-selection-btn"
+              class="font-medium text-slate-500 underline hover:text-slate-800"
+              (click)="clearSelection()"
+            >
+              ล้างที่เลือก
+            </button>
           } @else {
             <span>เลือกรายการสถานะ "รออนุมัติ" เพื่อดำเนินการ</span>
           }
@@ -115,10 +151,54 @@
             variant="outline"
             size="sm"
             [disabled]="loading()"
-            (click)="loadDocuments()"
+            (click)="refresh()"
           >
             รีเฟรช
           </button>
+        </div>
+      </div>
+
+      <div
+        class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-5"
+      >
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองตามสถานะ">
+          @for (opt of filterOptions; track opt.value) {
+            <button
+              type="button"
+              [attr.data-testid]="'filter-' + opt.value"
+              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors"
+              [class]="
+                statusFilter() === opt.value
+                  ? 'border-slate-900 bg-slate-900 text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+              "
+              (click)="setStatusFilter(opt.value)"
+            >
+              <span>{{ opt.label }}</span>
+              <span
+                class="rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                [class]="
+                  statusFilter() === opt.value
+                    ? 'bg-slate-700 text-slate-100'
+                    : 'bg-slate-200/80 text-slate-700'
+                "
+              >
+                {{ statusCounts()[opt.value] }}
+              </span>
+            </button>
+          }
+        </div>
+
+        <div class="relative w-full sm:w-64">
+          <input
+            type="search"
+            data-testid="search-input"
+            aria-label="ค้นหาชื่อรายการหรือเหตุผล"
+            placeholder="ค้นหาชื่อรายการหรือเหตุผล..."
+            class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+            [value]="searchQuery()"
+            (input)="onSearchChange($any($event.target).value)"
+          />
         </div>
       </div>
 
@@ -129,38 +209,41 @@
       } @else if (loadError(); as err) {
         <div class="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center">
           <p class="text-sm font-medium text-red-600" role="alert">{{ err }}</p>
-          <button type="button" hlmBtn variant="outline" size="sm" (click)="loadDocuments()">
+          <button type="button" hlmBtn variant="outline" size="sm" (click)="refresh()">
             ลองใหม่อีกครั้ง
           </button>
         </div>
       } @else {
         <div hlmTableContainer>
           <table hlmTable>
-            <thead hlmTHead class="bg-slate-50/90">
-              <tr hlmTr>
+            <thead hlmTHead class="bg-slate-200/80">
+              <tr hlmTr class="border-b border-slate-300 bg-slate-200/80 hover:bg-slate-200/80">
                 <th hlmTh class="w-12 text-center">
                   <hlm-checkbox
                     data-testid="select-all-checkbox"
-                    aria-label="เลือกทั้งหมดที่รออนุมัติ"
+                    aria-label="เลือกทั้งหมดที่รออนุมัติในหน้านี้"
                     [checked]="allSelectableChecked()"
                     [indeterminate]="someSelectableChecked()"
                     [disabled]="hasNoSelectable()"
                     (checkedChange)="toggleAll($event)"
                   />
                 </th>
-                <th hlmTh class="w-48 font-semibold text-slate-700">รายการ</th>
-                <th hlmTh class="font-semibold text-slate-700">เหตุผล</th>
-                <th hlmTh class="w-36 text-center font-semibold text-slate-700">
+                <th hlmTh class="w-48 font-semibold text-slate-800">รายการ</th>
+                <th hlmTh class="font-semibold text-slate-800">เหตุผล</th>
+                <th hlmTh class="w-36 text-center font-semibold text-slate-800">
                   สถานะเอกสาร
                 </th>
               </tr>
             </thead>
             <tbody hlmTBody>
-              @for (doc of documents(); track doc.id) {
+              @for (doc of pagedDocuments(); track doc.id) {
                 <tr
                   hlmTr
                   class="transition-colors"
-                  [class.bg-slate-50/60]="doc.status !== 'PENDING'"
+                  [class.bg-slate-100/90]="doc.status !== 'PENDING'"
+                  [class.hover:bg-slate-100]="doc.status !== 'PENDING'"
+                  [class.bg-white]="doc.status === 'PENDING'"
+                  [class.hover:bg-slate-50/70]="doc.status === 'PENDING'"
                 >
                   <td hlmTd class="text-center">
                     <hlm-checkbox
@@ -168,13 +251,28 @@
                       [aria-label]="'เลือก ' + doc.title"
                       [checked]="isSelected(doc.id)"
                       [disabled]="doc.status !== 'PENDING'"
+                      [class]="
+                        doc.status !== 'PENDING'
+                          ? 'disabled:border-slate-400 disabled:bg-slate-200 disabled:opacity-75'
+                          : ''
+                      "
                       (checkedChange)="toggleRow(doc, $event)"
                     />
                   </td>
-                  <td hlmTd class="font-medium text-slate-900">
+                  <td
+                    hlmTd
+                    class="font-medium"
+                    [class.text-slate-500]="doc.status !== 'PENDING'"
+                    [class.text-slate-900]="doc.status === 'PENDING'"
+                  >
                     {{ doc.title }}
                   </td>
-                  <td hlmTd class="whitespace-normal text-slate-600">
+                  <td
+                    hlmTd
+                    class="whitespace-normal"
+                    [class.text-slate-500]="doc.status !== 'PENDING'"
+                    [class.text-slate-600]="doc.status === 'PENDING'"
+                  >
                     {{ doc.reason || '-' }}
                   </td>
                   <td hlmTd class="text-center">
@@ -193,6 +291,61 @@
             </tbody>
           </table>
         </div>
+
+        <div
+          class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-600 sm:px-5"
+        >
+          <div class="flex items-center gap-3">
+            <span data-testid="page-range-label">{{ pageRangeLabel() }}</span>
+            <span class="text-slate-400">({{ pageSize }} รายการต่อหน้า)</span>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button
+              type="button"
+              hlmBtn
+              variant="outline"
+              size="sm"
+              data-testid="prev-page-btn"
+              [disabled]="safeCurrentPage() <= 1"
+              (click)="goToPage(safeCurrentPage() - 1)"
+            >
+              ก่อนหน้า
+            </button>
+
+            @for (item of visiblePages(); track $index) {
+              @if (item === 'ellipsis') {
+                <span class="px-1.5 text-slate-400" aria-hidden="true">...</span>
+              } @else {
+                <button
+                  type="button"
+                  [attr.data-testid]="'page-btn-' + item"
+                  class="inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-2 text-xs font-medium transition-colors"
+                  [class]="
+                    safeCurrentPage() === item
+                      ? 'border-slate-900 bg-slate-900 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  "
+                  (click)="goToPage(item)"
+                >
+                  {{ item }}
+                </button>
+              }
+            }
+
+            <button
+              type="button"
+              hlmBtn
+              variant="outline"
+              size="sm"
+              data-testid="next-page-btn"
+              [disabled]="safeCurrentPage() >= totalPages()"
+              (click)="goToPage(safeCurrentPage() + 1)"
+            >
+              ถัดไป
+            </button>
+          </div>
+        </div>
       }
     </section>
   </main>
@@ -201,8 +354,7 @@
     <div
       class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-500 sm:px-6"
     >
-      <span>DocFlow Approval Portal &middot; example.com</span>
-      <span>IT 03-1 Document Workflow</span>
+      <span>DocFlow Approval Portal</span>
     </div>
   </footer>
 

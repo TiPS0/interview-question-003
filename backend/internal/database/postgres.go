@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -14,7 +15,30 @@ import (
 const (
 	maxConnectAttempts = 10
 	connectBackoff     = 1 * time.Second
+	targetSeedCount    = 50
 )
+
+type seedRow struct {
+	title  string
+	reason string
+	status string
+}
+
+var approvedReasons = []string{
+	"อนุมัติเอกสารเรียบร้อย",
+	"ตรวจสอบความถูกต้องแล้ว",
+	"เอกสารครบถ้วนตามระเบียบ",
+	"ผ่านการตรวจสอบจากหัวหน้างาน",
+	"ข้อมูลถูกต้องและสมบูรณ์",
+}
+
+var rejectedReasons = []string{
+	"ข้อมูลเอกสารไม่ครบถ้วน",
+	"เอกสารไม่ตรงตามเงื่อนไข",
+	"ลายเซ็นผู้มีอำนาจไม่ครบถ้วน",
+	"ยอดเงินในเอกสารไม่ตรงกับใบแนบ",
+	"เอกสารหมดอายุ กรุณาส่งใหม่",
+}
 
 // ConnectWithRetry establishes a pgxpool connection with bounded retries for container startup races.
 func ConnectWithRetry(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
@@ -48,7 +72,7 @@ func ConnectWithRetry(ctx context.Context, databaseURL string) (*pgxpool.Pool, e
 	return nil, fmt.Errorf("failed to connect to database after %d attempts: %w", maxConnectAttempts, lastErr)
 }
 
-// MigrateAndSeed creates the documents table if needed and seeds 10 mockup rows when empty.
+// MigrateAndSeed creates the documents table if needed and seeds up to 50 mockup rows.
 func MigrateAndSeed(ctx context.Context, pool *pgxpool.Pool) error {
 	const createTableSQL = `
 CREATE TABLE IF NOT EXISTS documents (
@@ -79,24 +103,8 @@ CREATE TABLE IF NOT EXISTS documents (
 		return fmt.Errorf("count documents: %w", err)
 	}
 
-	if count == 0 {
-		type seedRow struct {
-			title  string
-			reason string
-			status string
-		}
-		seeds := []seedRow{
-			{title: "รายการที่ 1", reason: "", status: "PENDING"},
-			{title: "รายการที่ 2", reason: "อนุมัติเอกสารเรียบร้อย", status: "APPROVED"},
-			{title: "รายการที่ 3", reason: "ข้อมูลเอกสารไม่ครบถ้วน", status: "REJECTED"},
-			{title: "รายการที่ 4", reason: "", status: "PENDING"},
-			{title: "รายการที่ 5", reason: "", status: "PENDING"},
-			{title: "รายการที่ 6", reason: "ตรวจสอบความถูกต้องแล้ว", status: "APPROVED"},
-			{title: "รายการที่ 7", reason: "", status: "PENDING"},
-			{title: "รายการที่ 8", reason: "เอกสารไม่ตรงตามเงื่อนไข", status: "REJECTED"},
-			{title: "รายการที่ 9", reason: "", status: "PENDING"},
-			{title: "รายการที่ 10", reason: "", status: "PENDING"},
-		}
+	if count < targetSeedCount {
+		seeds := buildSeedRows(count+1, targetSeedCount)
 
 		const insertSQL = `INSERT INTO documents (title, reason, status) VALUES ($1, $2, $3)`
 		for _, s := range seeds {
@@ -111,4 +119,41 @@ CREATE TABLE IF NOT EXISTS documents (
 	}
 
 	return nil
+}
+
+// buildSeedRows generates mockup document rows from startIndex through targetCount inclusive.
+func buildSeedRows(startIndex, targetCount int) []seedRow {
+	rng := rand.New(rand.NewPCG(uint64(time.Now().UnixNano()), uint64(targetCount)))
+	return buildSeedRowsWithRand(startIndex, targetCount, rng)
+}
+
+func buildSeedRowsWithRand(startIndex, targetCount int, rng *rand.Rand) []seedRow {
+	if startIndex < 1 || startIndex > targetCount {
+		return nil
+	}
+
+	rows := make([]seedRow, 0, targetCount-startIndex+1)
+	for i := startIndex; i <= targetCount; i++ {
+		var status string
+		var reason string
+
+		switch rng.IntN(4) {
+		case 0, 1:
+			status = "PENDING"
+		case 2:
+			status = "APPROVED"
+			reason = approvedReasons[rng.IntN(len(approvedReasons))]
+		case 3:
+			status = "REJECTED"
+			reason = rejectedReasons[rng.IntN(len(rejectedReasons))]
+		}
+
+		rows = append(rows, seedRow{
+			title:  fmt.Sprintf("รายการที่ %d", i),
+			reason: reason,
+			status: status,
+		})
+	}
+
+	return rows
 }
