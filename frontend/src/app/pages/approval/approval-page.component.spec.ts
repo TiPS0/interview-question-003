@@ -260,4 +260,46 @@ describe('ApprovalPageComponent', () => {
     component.clearSelection();
     expect(component.selectedCount()).toBe(0);
   });
+
+  it('clears documents and selectedIds when getDocuments errors after previously loading data', () => {
+    expect(component.documents().length).toBe(4);
+    component.toggleRow(MOCK_DOCUMENTS[0], true);
+    expect(component.selectedCount()).toBe(1);
+
+    mockDocumentService.getDocuments.mockReturnValue(throwError(() => new Error('network error')));
+    component.loadDocuments();
+    fixture.detectChanges();
+
+    expect(component.documents()).toEqual([]);
+    expect(component.selectedCount()).toBe(0);
+    expect(component.statusCounts()).toEqual({
+      ALL: 0,
+      PENDING: 0,
+      APPROVED: 0,
+      REJECTED: 0,
+    });
+    expect(component.loadError()).toBe('ไม่สามารถโหลดรายการเอกสารได้ กรุณาลองใหม่อีกครั้ง');
+  });
+
+  it('updates apiStatus on window offline/online events and cleans up on destroy', () => {
+    expect(component.apiStatus()).toBe('online');
+
+    window.dispatchEvent(new Event('offline'));
+    expect(component.apiStatus()).toBe('offline');
+
+    mockHealthService.getHealth.mockClear();
+    mockDocumentService.getDocuments.mockClear();
+    window.dispatchEvent(new Event('online'));
+
+    expect(mockHealthService.getHealth).toHaveBeenCalledTimes(1);
+    expect(mockDocumentService.getDocuments).toHaveBeenCalledTimes(1);
+    expect(component.apiStatus()).toBe('online');
+
+    fixture.destroy();
+    mockHealthService.getHealth.mockClear();
+    mockDocumentService.getDocuments.mockClear();
+    window.dispatchEvent(new Event('online'));
+    expect(mockHealthService.getHealth).not.toHaveBeenCalled();
+    expect(mockDocumentService.getDocuments).not.toHaveBeenCalled();
+  });
 });

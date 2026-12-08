@@ -6,6 +6,8 @@
   "scripts": {
     "install:all": "npm install && npm --prefix frontend install",
     "dev": "concurrently -n BACK,FRONT -c blue,green \"cd backend && go run ./cmd/server\" \"npm --prefix frontend start\"",
+    "preview": "concurrently -n BACK,FRONT -c blue,green \"cd backend && go run ./cmd/server\" \"npm run preview:front\"",
+    "preview:front": "npm --prefix frontend run build && node scripts/preview-server.mjs",
     "dev:docker-back": "docker compose stop frontend && docker compose up -d --build db backend && npm --prefix frontend start",
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",

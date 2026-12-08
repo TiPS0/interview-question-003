@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -48,6 +56,7 @@ interface FeedbackBanner {
 export class ApprovalPageComponent implements OnInit {
   private readonly documentService = inject(DocumentService);
   private readonly healthService = inject(HealthService);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly pageSize = 10;
   readonly filterOptions: ReadonlyArray<{ value: StatusFilter; label: string }> = [
@@ -177,6 +186,17 @@ export class ApprovalPageComponent implements OnInit {
   ngOnInit(): void {
     this.checkHealth();
     this.loadDocuments();
+
+    if (typeof window !== 'undefined') {
+      const onOnline = () => this.refresh();
+      const onOffline = () => this.apiStatus.set('offline');
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      });
+    }
   }
 
   refresh(): void {
@@ -212,6 +232,8 @@ export class ApprovalPageComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
+        this.documents.set([]);
+        this.selectedIds.set(new Set());
         this.loadError.set('ไม่สามารถโหลดรายการเอกสารได้ กรุณาลองใหม่อีกครั้ง');
         this.loading.set(false);
       },
