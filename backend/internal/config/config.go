@@ -14,7 +14,7 @@ func Load() Config {
 	return Config{
 		Port:          getEnv("PORT", "8080"),
 		AllowedOrigin: getEnv("ALLOWED_ORIGIN", "http://localhost:4200"),
-		DatabaseURL:   getEnv("DATABASE_URL", "postgres://postgres:postgres@localhost:5432/documents?sslmode=disable"),
+		DatabaseURL:   getEnv("DATABASE_URL", "postgres://appuser:apppassword@localhost:5432/document_approval?sslmode=disable"),
 	}
 }
 
