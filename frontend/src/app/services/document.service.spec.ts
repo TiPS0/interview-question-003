@@ -62,4 +62,23 @@ describe('DocumentService', () => {
 
     expect(responseBody).toEqual({ updatedCount: 2 });
   });
+
+  it('submitDecision() should propagate 409 Conflict errors', () => {
+    let errorStatus: number | undefined;
+    service
+      .submitDecision({ ids: [2], action: 'APPROVE', reason: 'duplicate' })
+      .subscribe({
+        error: (err) => {
+          errorStatus = err.status;
+        },
+      });
+
+    const req = httpMock.expectOne('/api/documents/decision');
+    req.flush(
+      { error: 'conflict', message: 'one or more documents are not in PENDING status' },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(errorStatus).toBe(409);
+  });
 });

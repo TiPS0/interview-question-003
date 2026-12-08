@@ -1,5 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
@@ -15,6 +23,11 @@ import {
 import { DecisionModalComponent } from '../../components/decision-modal/decision-modal.component';
 import { DecisionAction, DocumentItem, DocumentStatus } from '../../models/document.model';
 import { DocumentService } from '../../services/document.service';
+import { HealthService } from '../../services/health.service';
+
+export type StatusFilter = 'ALL' | DocumentStatus;
+export type ApiStatus = 'checking' | 'online' | 'offline';
+export type PageItem = number | 'ellipsis';
 
 interface FeedbackBanner {
   type: 'success' | 'error';
@@ -42,11 +55,26 @@ interface FeedbackBanner {
 })
 export class ApprovalPageComponent implements OnInit {
   private readonly documentService = inject(DocumentService);
+  private readonly healthService = inject(HealthService);
+  private readonly destroyRef = inject(DestroyRef);
 
+  readonly pageSize = 10;
+  readonly filterOptions: ReadonlyArray<{ value: StatusFilter; label: string }> = [
+    { value: 'ALL', label: 'ทั้งหมด' },
+    { value: 'PENDING', label: 'รออนุมัติ' },
+    { value: 'APPROVED', label: 'อนุมัติ' },
+    { value: 'REJECTED', label: 'ไม่อนุมัติ' },
+  ];
+
+  readonly apiStatus = signal<ApiStatus>('checking');
   readonly documents = signal<DocumentItem[]>([]);
   readonly selectedIds = signal<Set<number>>(new Set());
   readonly loading = signal<boolean>(true);
   readonly loadError = signal<string | null>(null);
+
+  readonly statusFilter = signal<StatusFilter>('ALL');
+  readonly searchQuery = signal<string>('');
+  readonly currentPage = signal<number>(1);
 
   readonly modalOpen = signal<boolean>(false);
   readonly modalMode = signal<DecisionAction>('APPROVE');
@@ -54,28 +82,134 @@ export class ApprovalPageComponent implements OnInit {
   readonly submitError = signal<string | null>(null);
   readonly feedback = signal<FeedbackBanner | null>(null);
 
-  readonly selectableDocuments = computed(() =>
-    this.documents().filter((doc) => doc.status === 'PENDING'),
+  readonly statusCounts = computed(() => {
+    const docs = this.documents();
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    for (const doc of docs) {
+      if (doc.status === 'PENDING') pending++;
+      else if (doc.status === 'APPROVED') approved++;
+      else if (doc.status === 'REJECTED') rejected++;
+    }
+    return {
+      ALL: docs.length,
+      PENDING: pending,
+      APPROVED: approved,
+      REJECTED: rejected,
+    };
+  });
+
+  readonly filteredDocuments = computed(() => {
+    const status = this.statusFilter();
+    const query = this.searchQuery().trim().toLowerCase();
+    return this.documents().filter((doc) => {
+      if (status !== 'ALL' && doc.status !== status) {
+        return false;
+      }
+      if (query) {
+        return (
+          doc.title.toLowerCase().includes(query) ||
+          doc.reason.toLowerCase().includes(query)
+        );
+      }
+      return true;
+    });
+  });
+
+  readonly totalPages = computed(() =>
+    Math.max(1, Math.ceil(this.filteredDocuments().length / this.pageSize)),
+  );
+
+  readonly safeCurrentPage = computed(() => Math.min(this.currentPage(), this.totalPages()));
+
+  readonly pagedDocuments = computed(() => {
+    const page = this.safeCurrentPage();
+    const start = (page - 1) * this.pageSize;
+    return this.filteredDocuments().slice(start, start + this.pageSize);
+  });
+
+  readonly pageRangeLabel = computed(() => {
+    const total = this.filteredDocuments().length;
+    if (total === 0) {
+      return '0 รายการ';
+    }
+    const start = (this.safeCurrentPage() - 1) * this.pageSize + 1;
+    const end = Math.min(start + this.pageSize - 1, total);
+    return `แสดง ${start}-${end} จาก ${total} รายการ`;
+  });
+
+  readonly visiblePages = computed<PageItem[]>(() => {
+    const total = this.totalPages();
+    const current = this.safeCurrentPage();
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+
+    const pages: PageItem[] = [1];
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+
+    if (start > 2) {
+      pages.push('ellipsis');
+    }
+    for (let p = start; p <= end; p++) {
+      pages.push(p);
+    }
+    if (end < total - 1) {
+      pages.push('ellipsis');
+    }
+    pages.push(total);
+    return pages;
+  });
+
+  readonly pageSelectableDocuments = computed(() =>
+    this.pagedDocuments().filter((doc) => doc.status === 'PENDING'),
   );
 
   readonly selectedCount = computed(() => this.selectedIds().size);
 
-  readonly hasNoSelectable = computed(() => this.selectableDocuments().length === 0);
+  readonly hasNoSelectable = computed(() => this.pageSelectableDocuments().length === 0);
 
   readonly allSelectableChecked = computed(() => {
-    const pending = this.selectableDocuments();
+    const pending = this.pageSelectableDocuments();
     const selected = this.selectedIds();
     return pending.length > 0 && pending.every((doc) => selected.has(doc.id));
   });
 
   readonly someSelectableChecked = computed(() => {
-    const pending = this.selectableDocuments();
+    const pending = this.pageSelectableDocuments();
     const selected = this.selectedIds();
     return pending.some((doc) => selected.has(doc.id)) && !this.allSelectableChecked();
   });
 
   ngOnInit(): void {
+    this.checkHealth();
     this.loadDocuments();
+
+    if (typeof window !== 'undefined') {
+      const onOnline = () => this.refresh();
+      const onOffline = () => this.apiStatus.set('offline');
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+      this.destroyRef.onDestroy(() => {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      });
+    }
+  }
+
+  refresh(): void {
+    this.checkHealth();
+    this.loadDocuments();
+  }
+
+  checkHealth(): void {
+    this.apiStatus.set('checking');
+    this.healthService.getHealth().subscribe({
+      next: () => this.apiStatus.set('online'),
+      error: () => this.apiStatus.set('offline'),
+    });
   }
 
   loadDocuments(): void {
@@ -98,6 +232,8 @@ export class ApprovalPageComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
+        this.documents.set([]);
+        this.selectedIds.set(new Set());
         this.loadError.set('ไม่สามารถโหลดรายการเอกสารได้ กรุณาลองใหม่อีกครั้ง');
         this.loading.set(false);
       },
@@ -123,13 +259,38 @@ export class ApprovalPageComponent implements OnInit {
     });
   }
 
+  setStatusFilter(status: StatusFilter): void {
+    this.statusFilter.set(status);
+    this.currentPage.set(1);
+  }
+
+  onSearchChange(query: string): void {
+    this.searchQuery.set(query);
+    this.currentPage.set(1);
+  }
+
+  goToPage(page: number): void {
+    const clamped = Math.max(1, Math.min(page, this.totalPages()));
+    this.currentPage.set(clamped);
+  }
+
+  clearSelection(): void {
+    this.selectedIds.set(new Set());
+  }
+
   toggleAll(checked: boolean): void {
-    if (!checked) {
-      this.selectedIds.set(new Set());
-      return;
-    }
-    const pendingIds = this.selectableDocuments().map((doc) => doc.id);
-    this.selectedIds.set(new Set(pendingIds));
+    const pageIds = this.pageSelectableDocuments().map((doc) => doc.id);
+    this.selectedIds.update((current) => {
+      const next = new Set(current);
+      for (const id of pageIds) {
+        if (checked) {
+          next.add(id);
+        } else {
+          next.delete(id);
+        }
+      }
+      return next;
+    });
   }
 
   openModal(mode: DecisionAction): void {

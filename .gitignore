@@ -13,3 +13,6 @@ backend/bin/
 # OS & editor files
 .DS_Store
 Thumbs.db
+
+# Swarm coordination
+.swarm/

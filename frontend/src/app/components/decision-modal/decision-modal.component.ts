@@ -84,7 +84,6 @@ import { DecisionAction } from '../../models/document.model';
             [forceInvalid]="showValidationError()"
             placeholder="กรุณาระบุเหตุผล..."
             (input)="onReasonInput($any($event.target).value)"
-            (blur)="onReasonBlur()"
           ></textarea>
           @if (showValidationError()) {
             <p class="text-xs font-medium text-red-600" role="alert">
@@ -170,10 +169,6 @@ export class DecisionModalComponent {
     this.reason.set(value);
   }
 
-  onReasonBlur(): void {
-    this.touched.set(true);
-  }
-
   onConfirm(): void {
     this.touched.set(true);
     if (!this.isReasonValid() || this.submitting()) {
@@ -186,11 +181,15 @@ export class DecisionModalComponent {
     if (this.submitting()) {
       return;
     }
+    this.touched.set(false);
+    this.reason.set('');
     this.cancelled.emit();
   }
 
   onDialogClosed(): void {
     if (this.open() && !this.submitting()) {
+      this.touched.set(false);
+      this.reason.set('');
       this.cancelled.emit();
     }
   }
